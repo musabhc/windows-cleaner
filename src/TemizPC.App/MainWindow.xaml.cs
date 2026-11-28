@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using TemizPC.App.ViewModels;
 
 namespace TemizPC.App;
@@ -9,10 +11,13 @@ public partial class MainWindow : Window
 {
     private static readonly DependencyPropertyKey IsCompactLayoutPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(IsCompactLayout), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
+    private static readonly DependencyPropertyKey IsWideLayoutPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(IsWideLayout), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
 
     private readonly MainWindowViewModel _viewModel;
 
     public bool IsCompactLayout => (bool)GetValue(IsCompactLayoutPropertyKey.DependencyProperty);
+    public bool IsWideLayout => (bool)GetValue(IsWideLayoutPropertyKey.DependencyProperty);
 
     public MainWindow(MainWindowViewModel viewModel)
     {
@@ -20,11 +25,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         _viewModel.PropertyChanged += ViewModel_OnPropertyChanged;
+        SystemParameters.StaticPropertyChanged += SystemParameters_OnPropertyChanged;
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _viewModel.PropertyChanged -= ViewModel_OnPropertyChanged;
+        SystemParameters.StaticPropertyChanged -= SystemParameters_OnPropertyChanged;
         base.OnClosed(e);
     }
 
@@ -32,41 +39,72 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainWindowViewModel.ActivePage))
         {
-            WorkspaceScroll.ScrollToTop();
+            TasksScroll.ScrollToTop();
+            SummaryScroll.ScrollToTop();
+            UtilityScroll.ScrollToTop();
         }
     }
 
-    private void Workspace_OnScrollChanged(object sender, ScrollChangedEventArgs e) => PositionSummary();
-
-    private void SummaryLayout_OnSizeChanged(object sender, SizeChangedEventArgs e) => PositionSummary();
-
-    private void Window_OnSizeChanged(object sender, SizeChangedEventArgs e)
+    private void WindowContent_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (SidebarColumn is null || SummaryPreviewArea is null)
-        {
-            return;
-        }
-
         var compact = e.NewSize.Width < 1000;
+        var wide = e.NewSize.Width >= 1460;
         SetValue(IsCompactLayoutPropertyKey, compact);
+        SetValue(IsWideLayoutPropertyKey, wide);
         SidebarColumn.Width = new GridLength(compact ? 172 : 194);
+        SummaryColumn.Width = new GridLength(wide ? 370 : compact ? 252 : 290);
         SummaryPreviewArea.Visibility = e.NewSize.Height < 680 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void PositionSummary()
+    protected override void OnStateChanged(EventArgs e)
     {
-        if (SummaryOffset is null || !_viewModel.IsCleanupPage)
+        base.OnStateChanged(e);
+        UpdateMaximizedInsets();
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        UpdateMaximizedInsets();
+    }
+
+    private void SystemParameters_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SystemParameters.WorkArea) && WindowState == WindowState.Maximized)
+        {
+            Dispatcher.InvokeAsync(UpdateMaximizedInsets, DispatcherPriority.Loaded);
+        }
+    }
+
+    private void UpdateMaximizedInsets()
+    {
+        if (WindowContent is null || PresentationSource.FromVisual(this) is not HwndSource source)
         {
             return;
         }
 
-        // Shift only the rendering of the card so scrolling never reflows the task list.
-        var introHeight = WorkspaceContent.Margin.Top + CleanupIntro.ActualHeight;
-        var availableTravel = Math.Max(0, OptionsLayout.ActualHeight - SummaryCard.ActualHeight);
-        var fitsViewport = SummaryCard.ActualHeight + 32 <= WorkspaceScroll.ViewportHeight;
-        SummaryOffset.Y = fitsViewport
-            ? Math.Clamp(WorkspaceScroll.VerticalOffset - introHeight + 16, 0, availableTravel)
-            : 0;
+        if (WindowState != WindowState.Maximized)
+        {
+            WindowContent.Margin = default;
+            return;
+        }
+
+        const uint monitorDefaultToNearest = 2;
+        var monitor = MonitorFromWindow(source.Handle, monitorDefaultToNearest);
+        var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref info))
+        {
+            return;
+        }
+
+        // WindowChrome can clip the HWND to the work area while WPF still lays out the larger client surface.
+        var topLeft = PointFromScreen(new Point(info.WorkArea.Left, info.WorkArea.Top));
+        var bottomRight = PointFromScreen(new Point(info.WorkArea.Right, info.WorkArea.Bottom));
+        WindowContent.Margin = new Thickness(
+            Math.Max(0, topLeft.X),
+            Math.Max(0, topLeft.Y),
+            Math.Max(0, ActualWidth - bottomRight.X),
+            Math.Max(0, ActualHeight - bottomRight.Y));
     }
 
     private async void Review_OnClick(object sender, RoutedEventArgs e)
@@ -124,4 +162,29 @@ public partial class MainWindow : Window
     }
 
     private void Close_OnClick(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public uint Size;
+        public NativeRectangle MonitorArea;
+        public NativeRectangle WorkArea;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRectangle
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 }

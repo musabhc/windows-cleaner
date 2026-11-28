@@ -13,20 +13,20 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Window_Title" xml:space="preserve"><value>TemizPC</value></data>
-  <data name="Hero_Title" xml:space="preserve"><value>Windows'u ne temizlediğini bilerek toparla.</value></data>
-  <data name="Hero_Subtitle" xml:space="preserve"><value>İstersen önerilen paketi tek tıkla çalıştır, istersen görevleri tek tek seç. Her kart neyi sildiğini, ne kadar güvenli olduğunu ve hangi gelişmiş işlemlerde dikkatli olman gerektiğini açıkça anlatır.</value></data>
+  <data name="Hero_Title" xml:space="preserve"><value>Depolama temizliği</value></data>
+  <data name="Hero_Subtitle" xml:space="preserve"><value>Temizlenecek dosyaları seçin, etkilerini önceden görün.</value></data>
   <data name="Admin_Active" xml:space="preserve"><value>Yönetici modu açık</value></data>
   <data name="Version_Format" xml:space="preserve"><value>Sürüm {0}</value></data>
-  <data name="Preset_Recommended_Title" xml:space="preserve"><value>Önerilen Temizlik</value></data>
+  <data name="Preset_Recommended_Title" xml:space="preserve"><value>Önerilenleri seç</value></data>
   <data name="Preset_Recommended_Description" xml:space="preserve"><value>Günlük kullanım için güvenli varsayılan paketi açar. Bilgisayardan çok anlamayan kullanıcılar için en iyi başlangıçtır.</value></data>
-  <data name="Preset_Advanced_Title" xml:space="preserve"><value>Gelişmiş Temizlik</value></data>
+  <data name="Preset_Advanced_Title" xml:space="preserve"><value>Tümünü seç</value></data>
   <data name="Preset_Advanced_Description" xml:space="preserve"><value>Tüm görevleri açar; buna önbellek sıfırlama ve DISM bakımı da dahildir. Çalıştırmadan önce uyarıları gözden geçir.</value></data>
-  <data name="Section_Tasks_Title" xml:space="preserve"><value>Temizlik görevlerini seç</value></data>
+  <data name="Section_Tasks_Title" xml:space="preserve"><value>Temizlik seçenekleri</value></data>
   <data name="Section_Recommended" xml:space="preserve"><value>Önerilen görevler</value></data>
   <data name="Section_Advanced" xml:space="preserve"><value>Gelişmiş görevler</value></data>
-  <data name="Summary_Title" xml:space="preserve"><value>Temizlik öncesi özet</value></data>
-  <data name="Summary_NoneSelected" xml:space="preserve"><value>Henüz hiçbir görev seçilmedi.</value></data>
-  <data name="Summary_SelectedCount" xml:space="preserve"><value>{0} temizlik görevi seçildi</value></data>
+  <data name="Summary_Title" xml:space="preserve"><value>Seçim özeti</value></data>
+  <data name="Summary_NoneSelected" xml:space="preserve"><value>Seçili seçenek yok</value></data>
+  <data name="Summary_SelectedCount" xml:space="preserve"><value>{0} seçenek seçili</value></data>
   <data name="Summary_Risk_Safe" xml:space="preserve"><value>Geçerli risk seviyesi: Güvenli. Bu seçim yalnızca günlük geçici dosya ve önbellekleri hedefler.</value></data>
   <data name="Summary_Risk_Review" xml:space="preserve"><value>Geçerli risk seviyesi: Dikkat. Bu seçim, Windows'un yeniden oluşturacağı bazı sistem önbelleklerini de içerir.</value></data>
   <data name="Summary_Risk_Advanced" xml:space="preserve"><value>Geçerli risk seviyesi: Gelişmiş. Çalıştırmadan önce kartlardaki uyarıları dikkatle oku.</value></data>
@@ -55,7 +55,7 @@
   <data name="Result_Running" xml:space="preserve"><value>TemizPC seçili geçici verileri siliyor ve işlem özetini hazırlıyor.</value></data>
   <data name="Result_Failed" xml:space="preserve"><value>Temizlik tamamlanamadı.</value></data>
   <data name="Result_Completed" xml:space="preserve"><value>Temizlik tamamlandı.</value></data>
-  <data name="Result_Summary" xml:space="preserve"><value>{0} alan açıldı, {1} öğe silindi, {2} kilitli veya korumalı öğe atlandı.</value></data>
+  <data name="Result_Summary" xml:space="preserve"><value>{0} ölçülen alan kazanımı · {1} silindi · {2} atlandı</value></data>
   <data name="Result_NoErrors" xml:space="preserve"><value>Önemli bir hata raporlanmadı.</value></data>
   <data name="Result_ErrorCount" xml:space="preserve"><value>Temizlik sırasında {0} sorun bildirildi.</value></data>
   <data name="Result_TaskLine" xml:space="preserve"><value>{0}: {1}</value></data>
@@ -65,28 +65,74 @@
   <data name="Badge_Recommended" xml:space="preserve"><value>Önerilen</value></data>
   <data name="Badge_Advanced" xml:space="preserve"><value>Gelişmiş</value></data>
   <data name="Task_Recent_Name" xml:space="preserve"><value>Son kullanılan öğe geçmişi</value></data>
-  <data name="Task_Recent_Description" xml:space="preserve"><value>Windows'un son açılan dosya kısayollarını temizler ve geçmiş listelerini sıfırlar.</value></data>
-  <data name="Task_WindowsTemp_Name" xml:space="preserve"><value>Windows Temp</value></data>
-  <data name="Task_WindowsTemp_Description" xml:space="preserve"><value>C:\Windows\Temp içindeki artık kullanılmayan geçici dosyaları siler.</value></data>
-  <data name="Task_LocalTemp_Name" xml:space="preserve"><value>Kullanıcı Temp</value></data>
-  <data name="Task_LocalTemp_Description" xml:space="preserve"><value>Kullanıcı profilindeki uygulama geçici dosyalarını temizler.</value></data>
+  <data name="Task_Recent_Description" xml:space="preserve"><value>Son açılan dosyaların kısayollarını temizler, geçmiş listelerini sıfırlar.</value></data>
+  <data name="Task_WindowsTemp_Name" xml:space="preserve"><value>Windows geçici dosyaları</value></data>
+  <data name="Task_WindowsTemp_Description" xml:space="preserve"><value>Kurulum ve sistem işlemlerinden kalan geçici dosyaları siler.</value></data>
+  <data name="Task_LocalTemp_Name" xml:space="preserve"><value>Kullanıcı geçici dosyaları</value></data>
+  <data name="Task_LocalTemp_Description" xml:space="preserve"><value>Uygulamaların kullanıcı profilinde oluşturduğu geçici dosyaları siler.</value></data>
   <data name="Task_RecycleBin_Name" xml:space="preserve"><value>Geri Dönüşüm Kutusu</value></data>
   <data name="Task_RecycleBin_Description" xml:space="preserve"><value>Daha önce silinmiş dosyalardan yer açmak için Geri Dönüşüm Kutusunu boşaltır.</value></data>
   <data name="Task_ThumbnailCache_Name" xml:space="preserve"><value>Küçük resim önbelleği</value></data>
   <data name="Task_ThumbnailCache_Description" xml:space="preserve"><value>Küçük resim ve ikon önizleme önbelleğini siler; Windows bunları yeniden oluşturur.</value></data>
   <data name="Task_WindowsErrorReports_Name" xml:space="preserve"><value>Windows hata raporları</value></data>
-  <data name="Task_WindowsErrorReports_Description" xml:space="preserve"><value>Windows tarafından toplanmış hata ve çökme raporu dosyalarını siler.</value></data>
-  <data name="Task_DeliveryOptimization_Name" xml:space="preserve"><value>Delivery Optimization önbelleği</value></data>
-  <data name="Task_DeliveryOptimization_Description" xml:space="preserve"><value>Gerek kalmamış Windows güncelleme dağıtım önbelleğini temizler.</value></data>
+  <data name="Task_WindowsErrorReports_Description" xml:space="preserve"><value>Windows’un tanı için arşivlediği hata raporlarını siler.</value></data>
+  <data name="Task_DeliveryOptimization_Name" xml:space="preserve"><value>Güncelleme dağıtım önbelleği</value></data>
+  <data name="Task_DeliveryOptimization_Description" xml:space="preserve"><value>Windows’un sakladığı güncelleme kopyalarını siler. Windows gerektiğinde bunları tekrar indirebilir.</value></data>
   <data name="Task_Prefetch_Name" xml:space="preserve"><value>Prefetch önbelleği</value></data>
   <data name="Task_Prefetch_Description" xml:space="preserve"><value>Windows prefetch verisini siler. Windows zamanla bunu yeniden oluşturur.</value></data>
-  <data name="Task_Prefetch_Warning" xml:space="preserve"><value>Gelişmiş: Windows bu önbelleği yeniden kurarken bazı uygulamalar ilk açılışlarda kısa süre daha yavaş hissedilebilir.</value></data>
+  <data name="Task_Prefetch_Warning" xml:space="preserve"><value>Windows açılış önbelleğini yeniden oluştururken bazı uygulamalar daha yavaş açılabilir.</value></data>
   <data name="Task_WindowsUpdateCache_Name" xml:space="preserve"><value>Windows Update indirme önbelleği</value></data>
   <data name="Task_WindowsUpdateCache_Description" xml:space="preserve"><value>Yeniden kullanım için tutulan Windows Update paketlerini siler.</value></data>
-  <data name="Task_WindowsUpdateCache_Warning" xml:space="preserve"><value>Dikkat: Windows şu anda güncelleme yapıyorsa bazı dosyalar işlem bitene kadar atlanır.</value></data>
+  <data name="Task_WindowsUpdateCache_Warning" xml:space="preserve"><value>Windows, bekleyen güncellemeler için dosyaları yeniden indirebilir. Kullanımdaki dosyalar atlanabilir.</value></data>
   <data name="Task_CrashDumps_Name" xml:space="preserve"><value>Çökme dökümleri</value></data>
   <data name="Task_CrashDumps_Description" xml:space="preserve"><value>Tanılama için oluşturulmuş bellek dökümü ve uygulama çökme dosyalarını siler.</value></data>
   <data name="Task_Dism_Name" xml:space="preserve"><value>Bileşen deposu temizliği</value></data>
   <data name="Task_Dism_Description" xml:space="preserve"><value>Eski bileşen deposu verilerini temizlemek için DISM StartComponentCleanup komutunu çalıştırır.</value></data>
-  <data name="Task_Dism_Warning" xml:space="preserve"><value>Gelişmiş: Bu işlem uzun sürebilir; başladıktan sonra kesilmemelidir.</value></data>
+  <data name="Task_Dism_Warning" xml:space="preserve"><value>Windows’un eski bileşen sürümleri temizlenir. İşlem zaman alabilir ve başladıktan sonra kesilmemelidir.</value></data>
+  <data name="Hero_Area" xml:space="preserve"><value>Açılabilecek tahmini alan</value></data>
+  <data name="Hero_SelectedArea" xml:space="preserve"><value>Alan seçili</value></data>
+  <data name="Nav_Cleanup" xml:space="preserve"><value>Temizlik</value></data>
+  <data name="Nav_History" xml:space="preserve"><value>İşlem geçmişi</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Ayarlar</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Açık tema</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Koyu tema</value></data>
+  <data name="Caption_Minimize" xml:space="preserve"><value>Küçült</value></data>
+  <data name="Caption_Maximize" xml:space="preserve"><value>Ekranı kapla</value></data>
+  <data name="Caption_Restore" xml:space="preserve"><value>Geri yükle</value></data>
+  <data name="Caption_Close" xml:space="preserve"><value>Kapat</value></data>
+  <data name="Button_Scan" xml:space="preserve"><value>Yeniden tara</value></data>
+  <data name="Scan_Ready" xml:space="preserve"><value>Taramaya hazır</value></data>
+  <data name="Scan_Running" xml:space="preserve"><value>Dosya boyutları hesaplanıyor…</value></data>
+  <data name="Scan_Failed" xml:space="preserve"><value>Tarama tamamlanamadı. Yeniden deneyebilirsiniz.</value></data>
+  <data name="Scan_Result" xml:space="preserve"><value>{0} ölçülen seçenek · {1} ölçülmedi</value></data>
+  <data name="Size_Unmeasured" xml:space="preserve"><value>Ölçülmedi</value></data>
+  <data name="Filter_All" xml:space="preserve"><value>Tümü  {0}</value></data>
+  <data name="Filter_Recommended" xml:space="preserve"><value>Önerilen  {0}</value></data>
+  <data name="Filter_Review" xml:space="preserve"><value>Ek onay  {0}</value></data>
+  <data name="Summary_Clear" xml:space="preserve"><value>Seçimi kaldır</value></data>
+  <data name="Summary_More" xml:space="preserve"><value>{0} seçenek daha</value></data>
+  <data name="Summary_Unmeasured" xml:space="preserve"><value>+ {0} ölçülmemiş seçenek</value></data>
+  <data name="Summary_AcknowledgmentCount" xml:space="preserve"><value>{0} seçenek ek onay gerektiriyor.</value></data>
+  <data name="Summary_EstimateNote" xml:space="preserve"><value>Kullanımdaki dosyalar atlanabilir.</value></data>
+  <data name="Review_Title" xml:space="preserve"><value>Seçimi incele</value></data>
+  <data name="Review_Effects" xml:space="preserve"><value>Onay gerektiren etkiler</value></data>
+  <data name="Review_Ack" xml:space="preserve"><value>Bu etkileri anladım</value></data>
+  <data name="Review_Back" xml:space="preserve"><value>Geri dön</value></data>
+  <data name="Task_Details" xml:space="preserve"><value>Ayrıntılar</value></data>
+  <data name="History_Intro" xml:space="preserve"><value>Bu oturumda tamamlanan temizlikler.</value></data>
+  <data name="History_Empty" xml:space="preserve"><value>Henüz bir temizlik yapılmadı</value></data>
+  <data name="History_Task" xml:space="preserve"><value>{0} · {1} ölçüldü · {2} silindi · {3} atlandı</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Dil</value></data>
+  <data name="Settings_Updates" xml:space="preserve"><value>Güncellemeler</value></data>
+  <data name="Progress_Working" xml:space="preserve"><value>Seçilen alanlar temizleniyor…</value></data>
+  <data name="Update_Checking" xml:space="preserve"><value>Güncellemeler denetleniyor…</value></data>
+  <data name="Task_Recent_Warning" xml:space="preserve"><value>Dosya Gezgini Hızlı Erişim’deki ve görev çubuğundaki uygulamaların sağ tık listelerindeki sabitlenmiş dosya ve klasörler kaldırılabilir.</value></data>
+  <data name="Task_Recent_Name_Effect" xml:space="preserve"><value>Sabitlenmiş dosya ve klasörler de listeden çıkabilir.</value></data>
+  <data name="Task_RecycleBin_Warning" xml:space="preserve"><value>Kutuyu boşalttıktan sonra bu dosyaları Geri Dönüşüm Kutusu’ndan geri yükleyemezsiniz.</value></data>
+  <data name="Task_RecycleBin_Name_Effect" xml:space="preserve"><value>Kutudaki dosyalar kalıcı olarak silinir.</value></data>
+  <data name="Task_Prefetch_Name_Effect" xml:space="preserve"><value>Bazı uygulamalar ilk açılışta yavaşlayabilir.</value></data>
+  <data name="Task_WindowsUpdateCache_Name_Effect" xml:space="preserve"><value>Bekleyen güncellemeler yeniden indirilebilir.</value></data>
+  <data name="Task_CrashDumps_Name_Effect" xml:space="preserve"><value>Çökme tanısında kullanılan dökümler silinir.</value></data>
+  <data name="Task_CrashDumps_Warning" xml:space="preserve"><value>Windows ve uygulama çökmelerinin nedenini araştırmak için saklanan bellek dökümleri silinir.</value></data>
+  <data name="Task_Dism_Name_Effect" xml:space="preserve"><value>DISM işlemi zaman alabilir.</value></data>
 </root>

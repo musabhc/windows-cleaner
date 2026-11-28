@@ -6,7 +6,9 @@ public static class ByteSizeFormatter
 {
     private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB"];
 
-    public static string Format(long bytes)
+    public static string Format(long bytes) => Format(bytes, CultureInfo.InvariantCulture);
+
+    public static string Format(long bytes, IFormatProvider provider)
     {
         if (bytes <= 0)
         {
@@ -23,7 +25,7 @@ public static class ByteSizeFormatter
         }
 
         return string.Create(
-            CultureInfo.InvariantCulture,
+            provider,
             $"{value:0.#} {Units[unitIndex]}");
     }
 }

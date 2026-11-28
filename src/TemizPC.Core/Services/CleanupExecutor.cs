@@ -101,7 +101,7 @@ public sealed class CleanupExecutor : ICleanupExecutor
             CleanupTaskId.RecentFiles => ExecuteDirectoryTask(task, cancellationToken),
             CleanupTaskId.WindowsTemp => ExecuteDirectoryTask(task, cancellationToken),
             CleanupTaskId.LocalTemp => ExecuteDirectoryTask(task, cancellationToken),
-            CleanupTaskId.ThumbnailCache => ExecutePatternTask(task, ["thumbcache*", "iconcache*"]),
+            CleanupTaskId.ThumbnailCache => ExecutePatternTask(task, CleanupTaskCatalog.ThumbnailCachePatterns),
             CleanupTaskId.WindowsErrorReports => ExecuteDirectoryTask(task, cancellationToken),
             CleanupTaskId.DeliveryOptimizationCache => ExecuteDirectoryTask(task, cancellationToken),
             CleanupTaskId.Prefetch => ExecuteDirectoryTask(task, cancellationToken),

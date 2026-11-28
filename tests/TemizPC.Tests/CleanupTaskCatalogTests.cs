@@ -25,13 +25,17 @@ public sealed class CleanupTaskCatalogTests
             .Select(task => task.Id)
             .ToHashSet();
 
-        Assert.Contains(CleanupTaskId.RecentFiles, selectedIds);
         Assert.Contains(CleanupTaskId.WindowsTemp, selectedIds);
         Assert.Contains(CleanupTaskId.LocalTemp, selectedIds);
-        Assert.Contains(CleanupTaskId.RecycleBin, selectedIds);
         Assert.Contains(CleanupTaskId.ThumbnailCache, selectedIds);
         Assert.Contains(CleanupTaskId.WindowsErrorReports, selectedIds);
         Assert.Contains(CleanupTaskId.DeliveryOptimizationCache, selectedIds);
+        Assert.Equal(5, selectedIds.Count);
+        Assert.All(tasks.Where(task => !task.IsDefaultSelected), task =>
+        {
+            Assert.Equal(CleanupPreset.Advanced, task.Preset);
+            Assert.False(string.IsNullOrWhiteSpace(task.WarningResourceKey));
+        });
 
         var prefetch = tasks.Single(task => task.Id == CleanupTaskId.Prefetch);
         Assert.Equal(CleanupPreset.Advanced, prefetch.Preset);

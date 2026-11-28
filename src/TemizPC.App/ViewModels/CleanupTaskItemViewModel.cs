@@ -1,85 +1,69 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using TemizPC.App.Services;
 using TemizPC.Core.Models;
-using System.Windows.Media;
+using TemizPC.Core.Utilities;
 
 namespace TemizPC.App.ViewModels;
 
 public partial class CleanupTaskItemViewModel : ObservableObject
 {
-    private static readonly Brush NeutralBorderBrush = CreateBrush("#24334F");
-    private static readonly Brush SelectedBackgroundBrush = CreateBrush("#13233A");
-    private static readonly Brush UnselectedBackgroundBrush = CreateBrush("#0E1627");
-    private static readonly Brush SafeAccentBrush = CreateBrush("#2DD4BF");
-    private static readonly Brush ReviewAccentBrush = CreateBrush("#F59E0B");
-    private static readonly Brush AdvancedAccentBrush = CreateBrush("#FB7185");
+    private readonly LocalizationService _localization;
+    private bool _hasEstimate;
 
-    private readonly LocalizationService _localizationService;
-
-    public CleanupTaskItemViewModel(CleanupTaskDefinition definition, LocalizationService localizationService)
+    public CleanupTaskItemViewModel(CleanupTaskDefinition definition, LocalizationService localization)
     {
         Definition = definition;
-        _localizationService = localizationService;
+        _localization = localization;
         IsSelected = definition.IsDefaultSelected;
     }
 
     public event EventHandler? SelectionChanged;
 
     public CleanupTaskDefinition Definition { get; }
+    public bool IsRecommended => Definition.IsDefaultSelected;
+    public bool HasWarning => Definition.WarningResourceKey is not null;
+    public long? EstimatedBytes { get; private set; }
 
-    [ObservableProperty]
-    private bool isSelected;
+    [ObservableProperty] private bool isSelected;
 
-    public string Title => _localizationService.Get(Definition.NameResourceKey);
+    public string Title => _localization.Get(Definition.NameResourceKey);
+    public string Description => _localization.Get(Definition.DescriptionResourceKey);
+    public string Warning => Definition.WarningResourceKey is { } key ? _localization.Get(key) : string.Empty;
+    public string RowSubtitle => HasWarning ? _localization.Get(Definition.NameResourceKey + "_Effect") : Description;
+    public string DetailsLabel => _localization.Get("Task_Details");
+    public string SizeText => EstimatedBytes is { } bytes
+        ? ByteSizeFormatter.Format(bytes, _localization.CurrentCulture)
+        : _hasEstimate ? _localization.Get("Size_Unmeasured") : "—";
 
-    public string Description => _localizationService.Get(Definition.DescriptionResourceKey);
-
-    public string Warning => Definition.WarningResourceKey is null
-        ? string.Empty
-        : _localizationService.Get(Definition.WarningResourceKey);
-
-    public bool HasWarning => !string.IsNullOrWhiteSpace(Warning);
-
-    public string RiskLabel => Definition.RiskLevel switch
+    public string Glyph => Definition.Id switch
     {
-        CleanupRiskLevel.Safe => _localizationService.Get("Risk_Safe"),
-        CleanupRiskLevel.Review => _localizationService.Get("Risk_Review"),
-        CleanupRiskLevel.Advanced => _localizationService.Get("Risk_Advanced"),
-        _ => _localizationService.Get("Risk_Safe")
+        CleanupTaskId.LocalTemp => "\uECAA",
+        CleanupTaskId.RecentFiles => "\uE718",
+        CleanupTaskId.RecycleBin => "\uE74D",
+        CleanupTaskId.ThumbnailCache => "\uEB9F",
+        CleanupTaskId.WindowsErrorReports => "\uE9F9",
+        CleanupTaskId.DeliveryOptimizationCache or CleanupTaskId.WindowsUpdateDownloadCache => "\uE896",
+        CleanupTaskId.Prefetch => "\uE945",
+        CleanupTaskId.CrashDumps => "\uE9D9",
+        CleanupTaskId.DismStartComponentCleanup => "\uE7B8",
+        _ => "\uE8B7"
     };
 
-    public string PresetLabel => Definition.Preset == CleanupPreset.Recommended
-        ? _localizationService.Get("Badge_Recommended")
-        : _localizationService.Get("Badge_Advanced");
-
-    public Brush AccentBrush => Definition.RiskLevel switch
+    public void SetEstimate(long? bytes)
     {
-        CleanupRiskLevel.Safe => SafeAccentBrush,
-        CleanupRiskLevel.Review => ReviewAccentBrush,
-        CleanupRiskLevel.Advanced => AdvancedAccentBrush,
-        _ => SafeAccentBrush
-    };
-
-    public Brush BorderBrush => IsSelected ? AccentBrush : NeutralBorderBrush;
-
-    public Brush BackgroundBrush => IsSelected ? SelectedBackgroundBrush : UnselectedBackgroundBrush;
-
-    public void RefreshText()
-    {
-        OnPropertyChanged(string.Empty);
+        _hasEstimate = true;
+        EstimatedBytes = bytes;
+        OnPropertyChanged(nameof(SizeText));
     }
 
-    partial void OnIsSelectedChanged(bool value)
+    public void ResetEstimate()
     {
-        OnPropertyChanged(nameof(BorderBrush));
-        OnPropertyChanged(nameof(BackgroundBrush));
-        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        _hasEstimate = false;
+        EstimatedBytes = null;
+        OnPropertyChanged(nameof(SizeText));
     }
 
-    private static Brush CreateBrush(string hex)
-    {
-        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        brush.Freeze();
-        return brush;
-    }
+    public void RefreshText() => OnPropertyChanged(string.Empty);
+
+    partial void OnIsSelectedChanged(bool value) => SelectionChanged?.Invoke(this, EventArgs.Empty);
 }

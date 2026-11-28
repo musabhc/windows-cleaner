@@ -1,463 +1,401 @@
 <Window x:Class="TemizPC.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:vm="clr-namespace:TemizPC.App.ViewModels"
-        mc:Ignorable="d"
-        Title="{Binding WindowTitle}"
-        Width="1380"
-        Height="940"
-        MinWidth="1180"
-        MinHeight="820"
-        Background="{StaticResource WindowBackgroundBrush}"
-        Icon="{StaticResource AppIconImage}"
-        ResizeMode="CanResize"
-        SnapsToDevicePixels="True"
-        StateChanged="Window_OnStateChanged"
-        UseLayoutRounding="True"
-        WindowStyle="None">
+        xmlns:ui="clr-namespace:TemizPC.App.Controls"
+        Title="{Binding [Window_Title]}" Icon="{StaticResource AppIconImage}" Style="{StaticResource ApplicationWindowStyle}"
+        Width="1360" Height="900" MinWidth="880" MinHeight="540"
+        WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SizeChanged="Window_OnSizeChanged">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0"
-                            CornerRadius="24"
-                            GlassFrameThickness="0"
-                            ResizeBorderThickness="8"
-                            UseAeroCaptionButtons="False" />
+        <shell:WindowChrome CaptionHeight="38" ResizeBorderThickness="6"
+                            CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <DataTemplate DataType="{x:Type vm:CleanupTaskItemViewModel}">
-            <Border Margin="0,0,0,16"
-                    Padding="18"
-                    Background="{Binding BackgroundBrush}"
-                    BorderBrush="{Binding BorderBrush}"
-                    BorderThickness="1.4"
-                    CornerRadius="22">
+        <DataTemplate x:Key="CleanupTaskTemplate" DataType="{x:Type vm:CleanupTaskItemViewModel}">
+            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource PanelBorderBrush}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="42" />
                     </Grid.ColumnDefinitions>
-
-                    <CheckBox Grid.Column="0"
-                              Margin="0,3,16,0"
-                              VerticalAlignment="Top"
-                              IsChecked="{Binding IsSelected}" />
-
-                    <StackPanel Grid.Column="1">
-                        <WrapPanel Margin="0,0,0,10">
-                            <TextBlock Text="{Binding Title}"
-                                       FontFamily="Segoe UI Variable Display Semib"
-                                       FontSize="18"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
-
-                            <Border Margin="12,0,8,0"
-                                    Padding="10,4"
-                                    Background="{Binding AccentBrush}"
-                                    CornerRadius="12">
-                                <TextBlock Text="{Binding RiskLabel}"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="#08111D" />
+                    <Border Grid.RowSpan="2" Width="2" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}"
+                            Visibility="{Binding IsSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                              IsEnabled="{Binding DataContext.IsSelectionEditable, RelativeSource={RelativeSource AncestorType=Window}}"
+                              AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding RowSubtitle}"
+                              MinHeight="68" Padding="14,9,0,9" Style="{StaticResource CheckStyle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="34" Height="34" Margin="0,0,12,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    BorderThickness="1" CornerRadius="8">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsCompactLayout, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding Glyph}" HorizontalAlignment="Center" Style="{StaticResource GlyphStyle}" />
                             </Border>
-
-                            <Border Padding="10,4"
-                                    Background="{StaticResource ChipBrush}"
-                                    CornerRadius="12">
-                                <TextBlock Text="{Binding PresetLabel}"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
-                            </Border>
-                        </WrapPanel>
-
-                        <TextBlock Text="{Binding Description}"
-                                   Style="{StaticResource BodyTextStyle}" />
-
-                        <Border Margin="0,12,0,0"
-                                Padding="12"
-                                Background="#26171E"
-                                CornerRadius="16"
-                                Visibility="{Binding HasWarning, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="{Binding Warning}"
-                                       FontSize="13"
-                                       Foreground="#FFB8C5"
-                                       TextWrapping="Wrap" />
-                        </Border>
-                    </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding RowSubtitle}" Margin="0,3,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource BodyTextStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="{Binding SizeText}" VerticalAlignment="Center" Width="77"
+                                       TextAlignment="Right" FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                    </CheckBox>
+                    <ToggleButton x:Name="DetailsToggle" Grid.Column="1" VerticalAlignment="Center"
+                                  ToolTip="{Binding DetailsLabel}" AutomationProperties.Name="{Binding DetailsLabel}"
+                                  AutomationProperties.HelpText="{Binding Title}" Style="{StaticResource DetailsButtonStyle}" />
+                    <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="45,0,14,12" Padding="12,9"
+                            Background="{DynamicResource SurfaceBrush}" CornerRadius="6"
+                            Visibility="{Binding IsChecked, ElementName=DetailsToggle, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Description}" Style="{StaticResource BodyTextStyle}" />
+                            <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource WarningBrush}" Margin="0,6,0,0"
+                                       Style="{StaticResource BodyTextStyle}"
+                                       Visibility="{Binding HasWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="HistoryItemTemplate" DataType="{x:Type vm:CleanupHistoryItem}">
+            <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Timestamp}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding Summary}" Style="{StaticResource BodyTextStyle}" Margin="0,10,0,0" />
+                    <TextBlock Text="{Binding Details}" Style="{StaticResource BodyTextStyle}" Margin="0,3,0,0" />
+                    <ItemsControl ItemsSource="{Binding Tasks}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource BodyTextStyle}" Margin="0,4,0,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </Border>
         </DataTemplate>
     </Window.Resources>
 
-    <Border x:Name="WindowFrame"
-            Margin="14"
-            Background="{StaticResource WindowBackgroundBrush}"
-            BorderBrush="{StaticResource WindowFrameBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="24"
-            SnapsToDevicePixels="True">
-        <Border.Style>
-            <Style TargetType="Border">
-                <Setter Property="Margin" Value="14" />
-                <Setter Property="CornerRadius" Value="24" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=WindowState}" Value="Maximized">
-                        <Setter Property="Margin" Value="0" />
-                        <Setter Property="CornerRadius" Value="0" />
-                        <Setter Property="BorderThickness" Value="0" />
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Border.Style>
+    <Grid Background="{DynamicResource WindowBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="38" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Border Background="{DynamicResource SidebarBrush}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource PanelBorderBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0">
+                <Button Content="&#xE921;" ToolTip="{Binding [Caption_Minimize]}" AutomationProperties.Name="{Binding [Caption_Minimize]}"
+                        Click="Minimize_OnClick" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource CaptionButtonStyle}" />
+                <Button Click="Maximize_OnClick" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+                            <Setter Property="Content" Value="&#xE922;" />
+                            <Setter Property="ToolTip" Value="{Binding [Caption_Maximize]}" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding [Caption_Maximize]}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                    <Setter Property="Content" Value="&#xE923;" />
+                                    <Setter Property="ToolTip" Value="{Binding [Caption_Restore]}" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding [Caption_Restore]}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="&#xE8BB;" ToolTip="{Binding [Caption_Close]}" AutomationProperties.Name="{Binding [Caption_Close]}"
+                        Click="Close_OnClick" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource CloseButtonStyle}" />
+            </StackPanel>
+        </Border>
 
-        <Grid Background="{StaticResource WindowBackgroundBrush}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <Border Grid.Row="0"
-                    Padding="18,14,14,12"
-                    Background="{StaticResource TitleBarBrush}"
-                    BorderBrush="{StaticResource PanelBorderBrush}"
-                    BorderThickness="0,0,0,1">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border Grid.Column="0"
-                            Background="Transparent"
-                            MouseLeftButtonDown="TitleBar_OnMouseLeftButtonDown">
-                        <StackPanel Orientation="Horizontal"
-                                    VerticalAlignment="Center">
-                            <Border Width="30"
-                                    Height="30"
-                                    Background="#10243C"
-                                    BorderBrush="#214169"
-                                    BorderThickness="1"
-                                    CornerRadius="10">
-                                <Image Width="18"
-                                       Height="18"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       Source="{StaticResource AppIconImage}"
-                                       Stretch="Uniform" />
-                            </Border>
-
-                            <TextBlock Margin="12,0,12,0"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding WindowTitle}"
-                                       FontFamily="Segoe UI Variable Display Semib"
-                                       FontSize="16"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
-
-                            <Border Padding="10,5"
-                                    Background="#0E2035"
-                                    CornerRadius="12">
-                                <TextBlock Text="{Binding VersionBadgeText}"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="#C7EEFF" />
-                            </Border>
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                VerticalAlignment="Center">
-                        <Button Margin="0,0,8,0"
-                                Click="MinimizeButton_OnClick"
-                                Content="_"
-                                Style="{StaticResource TitleBarButtonStyle}" />
-                        <Button x:Name="MaximizeRestoreButton"
-                                Margin="0,0,8,0"
-                                Click="MaximizeRestoreButton_OnClick"
-                                Content="□"
-                                Style="{StaticResource TitleBarButtonStyle}" />
-                        <Button Click="CloseButton_OnClick"
-                                Content="×"
-                                Style="{StaticResource TitleBarCloseButtonStyle}" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SidebarColumn" Width="194" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                    BorderThickness="0,0,1,0" Padding="14,18,14,16">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,28">
+                        <Image Source="{StaticResource AppIconImage}" Width="33" Height="33" />
+                        <TextBlock Text="{Binding [Window_Title]}" FontSize="21" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0" />
                     </StackPanel>
-                </Grid>
+                    <Button DockPanel.Dock="Bottom" Click="Theme_OnClick" Style="{StaticResource SecondaryButtonStyle}" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding ThemeToggleGlyph}" Style="{StaticResource GlyphStyle}" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding ThemeToggleText}" />
+                        </StackPanel>
+                    </Button>
+                    <StackPanel>
+                        <Button Style="{StaticResource NavButtonStyle}" Tag="{Binding IsCleanupPage}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:DashboardPage.Cleanup}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE945;" Style="{StaticResource GlyphStyle}" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding [Nav_Cleanup]}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavButtonStyle}" Tag="{Binding IsHistoryPage}" Margin="0,5,0,0"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:DashboardPage.History}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE81C;" Style="{StaticResource GlyphStyle}" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding [Nav_History]}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavButtonStyle}" Tag="{Binding IsSettingsPage}" Margin="0,5,0,0"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:DashboardPage.Settings}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE713;" Style="{StaticResource GlyphStyle}" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding [Nav_Settings]}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
             </Border>
 
-            <Border Grid.Row="1"
-                    Margin="24,20,24,18"
-                    Padding="28"
-                    Background="{StaticResource HeroBackgroundBrush}"
-                    BorderBrush="#2B4A72"
-                    BorderThickness="1.2"
-                    CornerRadius="30">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+            <ScrollViewer x:Name="WorkspaceScroll" Grid.Column="1" VerticalScrollBarVisibility="Visible"
+                          HorizontalScrollBarVisibility="Disabled" CanContentScroll="False"
+                          PanningMode="VerticalOnly" ScrollChanged="Workspace_OnScrollChanged">
+                <Grid x:Name="WorkspaceContent" Margin="30,21,30,28">
+                    <StackPanel Visibility="{Binding IsCleanupPage, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel x:Name="CleanupIntro">
+                            <Grid Margin="0,0,0,19">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding [Hero_Title]}" Style="{StaticResource PageTitleStyle}" />
+                                    <TextBlock Text="{Binding [Hero_Subtitle]}" Margin="0,5,0,0" Style="{StaticResource BodyTextStyle}" FontSize="15" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Command="{Binding ScanCommand}" VerticalAlignment="Bottom" Style="{StaticResource SecondaryButtonStyle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE72C;" Style="{StaticResource GlyphStyle}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding [Button_Scan]}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <Border MinHeight="185" Margin="0,0,0,24" Padding="27,19" Background="{StaticResource HeroBackgroundBrush}"
+                                    BorderBrush="#3A6666" BorderThickness="1" CornerRadius="15" TextElement.Foreground="#EDF8F4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="0.62*" MinWidth="154" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="1" Background="{StaticResource DotGridBrush}" IsHitTestVisible="False">
+                                        <Border.OpacityMask>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00000000" Offset="0" />
+                                                <GradientStop Color="#FFFFFFFF" Offset="0.55" />
+                                            </LinearGradientBrush>
+                                        </Border.OpacityMask>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding [Hero_Area]}" FontSize="15" FontWeight="SemiBold" Foreground="#CFF0E8" TextWrapping="Wrap" />
+                                        <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="65" FontWeight="SemiBold"
+                                                   Typography.NumeralAlignment="Tabular" LineHeight="74" LineStackingStrategy="BlockLineHeight">
+                                            <Run Text="{Binding TotalAmount, Mode=OneWay}" /><Run Text=" " />
+                                            <Run Text="{Binding TotalUnit, Mode=OneWay}" Foreground="#A8D7D0" FontSize="28" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding ScanStatusText}" Foreground="#B9D7D3" TextWrapping="Wrap" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                    <Grid Grid.Column="1" Height="144" Width="144" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <ui:SelectionGauge Fraction="{Binding SelectedAreaFraction}" />
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding SelectedAreaPercent}" FontSize="27" FontWeight="SemiBold" TextAlignment="Center" />
+                                            <TextBlock Text="{Binding [Hero_SelectedArea]}" Foreground="#CAE6E1" TextAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
 
-                    <Viewbox Width="82" Height="82" Margin="0,0,22,0">
-                        <Grid Width="64" Height="64">
-                            <Border Background="#0EA5E9" CornerRadius="18" />
-                            <Border Margin="7,14,7,7" Background="#08111D" CornerRadius="11" />
-                            <Border Margin="9,9,9,43" Background="#8BE8FF" CornerRadius="6" />
-                            <Path Data="M45,10 L48,18 56,21 48,24 45,32 42,24 34,21 42,18 Z" Fill="#34D399" />
-                            <Path Data="M22,26 L25,33 32,36 25,39 22,46 19,39 12,36 19,33 Z" Fill="#B6F4FF" />
+                        <Grid x:Name="OptionsLayout" SizeChanged="SummaryLayout_OnSizeChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="0.46*" MinWidth="252" MaxWidth="320" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding [Section_Tasks_Title]}" Style="{StaticResource SectionTitleStyle}" />
+                                <WrapPanel Margin="0,9,0,8">
+                                    <Button Style="{StaticResource FilterButtonStyle}" Tag="{Binding IsAllFilter}" Content="{Binding AllFilterText}" Margin="0,0,6,5"
+                                            Command="{Binding FilterTasksCommand}" CommandParameter="{x:Static vm:CleanupFilter.All}" />
+                                    <Button Style="{StaticResource FilterButtonStyle}" Tag="{Binding IsRecommendedFilter}" Content="{Binding RecommendedFilterText}" Margin="0,0,6,5"
+                                            Command="{Binding FilterTasksCommand}" CommandParameter="{x:Static vm:CleanupFilter.Recommended}" />
+                                    <Button Style="{StaticResource FilterButtonStyle}" Tag="{Binding IsReviewFilter}" Content="{Binding ReviewFilterText}" Margin="0,0,6,5"
+                                            Command="{Binding FilterTasksCommand}" CommandParameter="{x:Static vm:CleanupFilter.Review}" />
+                                    <Button Command="{Binding ApplyRecommendedPresetCommand}" Content="{Binding [Preset_Recommended_Title]}"
+                                            IsEnabled="{Binding IsSelectionEditable}" Style="{StaticResource TextButtonStyle}" Margin="0,0,6,5" />
+                                    <Button Command="{Binding ApplyAdvancedPresetCommand}" Content="{Binding [Preset_Advanced_Title]}"
+                                            IsEnabled="{Binding IsSelectionEditable}" Style="{StaticResource TextButtonStyle}" Margin="0,0,0,5" />
+                                </WrapPanel>
+                                <Border Style="{StaticResource PanelCardStyle}" Padding="3">
+                                    <ItemsControl ItemsSource="{Binding VisibleTasks}" ItemTemplate="{StaticResource CleanupTaskTemplate}" />
+                                </Border>
+                            </StackPanel>
+
+                            <Border x:Name="SummaryCard" Grid.Column="2" VerticalAlignment="Top" SizeChanged="SummaryLayout_OnSizeChanged"
+                                    Style="{StaticResource PanelCardStyle}" Padding="17,12,17,16">
+                                <Border.RenderTransform><TranslateTransform x:Name="SummaryOffset" /></Border.RenderTransform>
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True">
+                                        <Button DockPanel.Dock="Right" Command="{Binding ClearSelectionCommand}" Content="{Binding [Summary_Clear]}"
+                                                IsEnabled="{Binding IsSelectionEditable}" Style="{StaticResource TextButtonStyle}" />
+                                        <TextBlock Text="{Binding [Summary_Title]}" FontSize="17" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding SelectionAmount}" FontSize="35" FontWeight="SemiBold"
+                                               Typography.NumeralAlignment="Tabular" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                    <TextBlock Text="{Binding SelectionCountText}" Style="{StaticResource BodyTextStyle}" />
+                                    <TextBlock Text="{Binding UnmeasuredSelectionText}" Foreground="{DynamicResource WarningBrush}" Style="{StaticResource BodyTextStyle}"
+                                               Visibility="{Binding HasUnmeasuredSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Grid x:Name="SummaryPreviewArea">
+                                        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <Border Height="1" Background="{DynamicResource PanelBorderBrush}" Margin="0,0,0,7" />
+                                            <ItemsControl ItemsSource="{Binding SelectionPreview}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,2,0,2">
+                                                            <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontSize="11" Margin="0,0,8,0"
+                                                                       Foreground="{DynamicResource AccentTextBrush}" Style="{StaticResource GlyphStyle}" />
+                                                            <TextBlock Text="{Binding Title}" Style="{StaticResource BodyTextStyle}" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="{Binding RemainingSelectionText}" Style="{StaticResource BodyTextStyle}"
+                                                       Foreground="{DynamicResource TextMutedBrush}" Margin="18,2,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Margin="0,10,0,0" Padding="9,7" CornerRadius="7" BorderThickness="1"
+                                            Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}"
+                                            Visibility="{Binding RequiresAcknowledgment, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding SelectionWarningText}" Foreground="{DynamicResource WarningBrush}" Style="{StaticResource BodyTextStyle}" />
+                                    </Border>
+                                    <Button x:Name="ReviewButton" Click="Review_OnClick" IsEnabled="{Binding CanReview}" Margin="0,14,0,0"
+                                            Content="{Binding [Review_Title]}" Style="{StaticResource PrimaryButtonStyle}" />
+                                    <TextBlock Text="{Binding [Summary_EstimateNote]}" Style="{StaticResource BodyTextStyle}"
+                                               TextAlignment="Center" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </Border>
                         </Grid>
-                    </Viewbox>
-
-                    <StackPanel Grid.Column="1" Margin="0,0,24,0">
-                        <TextBlock Text="{Binding HeroTitle}" Style="{StaticResource TitleTextStyle}" />
-                        <TextBlock Margin="0,10,0,18"
-                                   Text="{Binding HeroSubtitle}"
-                                   FontSize="15"
-                                   Foreground="#D4E4F6"
-                                   Style="{StaticResource BodyTextStyle}" />
-
-                        <WrapPanel>
-                            <Border Margin="0,0,10,10"
-                                    Padding="12,6"
-                                    Background="#15324A"
-                                    CornerRadius="14">
-                                <TextBlock Text="{Binding VersionBadgeText}"
-                                           FontWeight="SemiBold"
-                                           Foreground="#C7EEFF" />
-                            </Border>
-
-                            <Border Margin="0,0,10,10"
-                                    Padding="12,6"
-                                    Background="#18342E"
-                                    CornerRadius="14">
-                                <TextBlock Text="{Binding AdminBadgeText}"
-                                           FontWeight="SemiBold"
-                                           Foreground="#C2FAEE" />
-                            </Border>
-
-                            <Border Margin="0,0,10,10"
-                                    Padding="12,6"
-                                    Background="#1A2940"
-                                    CornerRadius="14">
-                                <TextBlock Text="{Binding UpdateStatusMessage}"
-                                           FontWeight="SemiBold"
-                                           Foreground="#D6E5F9" />
-                            </Border>
-                        </WrapPanel>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Margin="0,0,8,10"
-                                    Command="{Binding UseTurkishCommand}"
-                                    Content="{Binding TurkishButtonText}"
-                                    Style="{StaticResource GhostButtonStyle}" />
-                            <Button Command="{Binding UseEnglishCommand}"
-                                    Content="{Binding EnglishButtonText}"
-                                    Style="{StaticResource GhostButtonStyle}" />
-                        </StackPanel>
-
-                        <Button Margin="0,0,0,10"
-                                Command="{Binding CheckForUpdatesCommand}"
-                                Content="{Binding CheckUpdatesButtonText}"
-                                Style="{StaticResource SecondaryButtonStyle}" />
-
-                        <Button Command="{Binding InstallUpdateCommand}"
-                                Content="{Binding InstallUpdateButtonText}"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <ScrollViewer Grid.Row="2"
-                          Margin="24,0,24,18"
-                          Background="Transparent"
-                          VerticalScrollBarVisibility="Auto">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2.3*" />
-                        <ColumnDefinition Width="1.25*" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Margin="0,0,22,0">
-                        <UniformGrid Margin="0,0,0,24" Columns="3">
-                            <Border Margin="0,0,14,0" Style="{StaticResource PanelCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding RecommendedPresetTitle}"
-                                               FontSize="19"
-                                               Style="{StaticResource SectionTitleTextStyle}" />
-                                    <TextBlock Margin="0,10,0,16"
-                                               Text="{Binding RecommendedPresetDescription}"
-                                               Style="{StaticResource BodyTextStyle}" />
-                                    <Button Command="{Binding ApplyRecommendedPresetCommand}"
-                                            Content="{Binding RecommendedPresetTitle}"
-                                            Style="{StaticResource PrimaryButtonStyle}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Margin="0,0,14,0" Style="{StaticResource PanelCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding AdvancedPresetTitle}"
-                                               FontSize="19"
-                                               Style="{StaticResource SectionTitleTextStyle}" />
-                                    <TextBlock Margin="0,10,0,16"
-                                               Text="{Binding AdvancedPresetDescription}"
-                                               Style="{StaticResource BodyTextStyle}" />
-                                    <Button Command="{Binding ApplyAdvancedPresetCommand}"
-                                            Content="{Binding AdvancedPresetTitle}"
-                                            Style="{StaticResource SecondaryButtonStyle}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource PanelCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding OpenLogsButtonText}"
-                                               FontSize="19"
-                                               Style="{StaticResource SectionTitleTextStyle}" />
-                                    <TextBlock Margin="0,10,0,16"
-                                               Text="{Binding SummaryUntouchedText}"
-                                               Style="{StaticResource BodyTextStyle}" />
-                                    <Button Command="{Binding OpenLogsCommand}"
-                                            Content="{Binding OpenLogsButtonText}"
-                                            Style="{StaticResource GhostButtonStyle}" />
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
-
-                        <TextBlock Margin="0,0,0,16"
-                                   Text="{Binding SelectionTitle}"
-                                   Style="{StaticResource SectionTitleTextStyle}" />
-
-                        <Border Margin="0,0,0,24" Style="{StaticResource PanelCardStyle}">
+                    <StackPanel Visibility="{Binding IsHistoryPage, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding [Nav_History]}" Style="{StaticResource PageTitleStyle}" Margin="0,0,12,0" />
+                            <Button Grid.Column="1" Command="{Binding OpenLogsCommand}" VerticalAlignment="Center"
+                                    Content="{Binding [Button_OpenLogs]}" Style="{StaticResource SecondaryButtonStyle}" />
+                        </Grid>
+                        <TextBlock Text="{Binding [History_Intro]}" Style="{StaticResource BodyTextStyle}" Margin="0,5,0,19" />
+                        <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12"
+                                Visibility="{Binding IsCleaning, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
-                                <TextBlock Text="{Binding RecommendedSectionTitle}"
-                                           FontSize="19"
-                                           Style="{StaticResource SectionTitleTextStyle}" />
-                                <TextBlock Margin="0,8,0,18"
-                                           Text="{Binding RecommendedPresetDescription}"
-                                           Style="{StaticResource BodyTextStyle}" />
-                                <ItemsControl ItemsSource="{Binding RecommendedTasks}" />
+                                <TextBlock Text="{Binding ProgressText}" Style="{StaticResource BodyTextStyle}" />
+                                <ProgressBar Height="6" Margin="0,12,0,0" Maximum="1" Value="{Binding ProgressValue}"
+                                             Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource AccentBrush}" />
                             </StackPanel>
                         </Border>
+                        <Border Padding="18" CornerRadius="13" BorderThickness="1"
+                                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding HasHistory}" Value="False" />
+                                                <Condition Binding="{Binding IsCleaning}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding [History_Empty]}" Style="{StaticResource BodyTextStyle}" />
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource HistoryItemTemplate}" />
+                    </StackPanel>
 
+                    <StackPanel Visibility="{Binding IsSettingsPage, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding [Nav_Settings]}" Style="{StaticResource PageTitleStyle}" Margin="0,0,0,19" />
+                        <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding [Settings_Language]}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Türkçe" Command="{Binding UseTurkishCommand}" Tag="{Binding IsTurkishSelected}"
+                                            Margin="0,0,8,0" Style="{StaticResource FilterButtonStyle}" />
+                                    <Button Content="English" Command="{Binding UseEnglishCommand}" Tag="{Binding IsEnglishSelected}"
+                                            Style="{StaticResource FilterButtonStyle}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource PanelCardStyle}">
                             <StackPanel>
-                                <TextBlock Text="{Binding AdvancedSectionTitle}"
-                                           FontSize="19"
-                                           Style="{StaticResource SectionTitleTextStyle}" />
-                                <TextBlock Margin="0,8,0,18"
-                                           Text="{Binding AdvancedPresetDescription}"
-                                           Style="{StaticResource BodyTextStyle}" />
-                                <ItemsControl ItemsSource="{Binding AdvancedTasks}" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1">
-                        <Border Margin="0,0,0,22" Style="{StaticResource PanelCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding SummaryTitle}"
-                                           Style="{StaticResource SectionTitleTextStyle}" />
-                                <TextBlock Margin="0,12,0,6"
-                                           Text="{Binding SummarySelectedCountText}"
-                                           FontFamily="Segoe UI Variable Display Semib"
-                                           FontSize="28"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="{Binding SummaryRiskText}" Style="{StaticResource BodyTextStyle}" />
-                                <TextBlock Margin="0,10,0,18"
-                                           Text="{Binding SummaryGuideText}"
-                                           Style="{StaticResource BodyTextStyle}" />
-
-                                <ItemsControl Margin="0,0,0,18" ItemsSource="{Binding SelectedTaskNames}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Margin="0,0,0,8"
-                                                    Padding="12,8"
-                                                    Background="{StaticResource ChipBrush}"
-                                                    CornerRadius="14">
-                                                <TextBlock Text="{Binding}"
-                                                           Foreground="{StaticResource TextSecondaryBrush}" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <TextBlock Margin="0,0,0,16"
-                                           Text="{Binding SummaryUntouchedText}"
-                                           Style="{StaticResource BodyTextStyle}" />
-
-                                <Button Margin="0,0,0,10"
-                                        Command="{Binding RunCleanupCommand}"
-                                        Content="{Binding RunButtonText}"
-                                        Style="{StaticResource PrimaryButtonStyle}" />
-
-                                <Button Command="{Binding OpenLogsCommand}"
-                                        Content="{Binding OpenLogsButtonText}"
-                                        Style="{StaticResource GhostButtonStyle}" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Margin="0,0,0,22" Style="{StaticResource PanelCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding ResultHeadline}"
-                                           Style="{StaticResource SectionTitleTextStyle}" />
-                                <TextBlock Margin="0,12,0,12"
-                                           Text="{Binding ResultSummary}"
-                                           FontSize="15"
-                                           Style="{StaticResource BodyTextStyle}" />
-                                <TextBlock Text="{Binding ResultErrorSummary}"
-                                           Foreground="#FFCCDA"
-                                           Style="{StaticResource BodyTextStyle}" />
-
-                                <ItemsControl Margin="0,16,0,0" ItemsSource="{Binding LastRunTaskLines}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Margin="0,0,0,8"
-                                                    Padding="12,10"
-                                                    Background="#111B2D"
-                                                    CornerRadius="14">
-                                                <TextBlock Text="{Binding}"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                                           TextWrapping="Wrap" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource PanelCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding ProgressText}"
-                                           FontSize="19"
-                                           Style="{StaticResource SectionTitleTextStyle}" />
-                                <ProgressBar Margin="0,14,0,0"
-                                             Maximum="1"
-                                             Value="{Binding ProgressValue}" />
+                                <TextBlock Text="{Binding [Settings_Updates]}" Style="{StaticResource SectionTitleStyle}" />
+                                <TextBlock Text="{Binding VersionText}" Style="{StaticResource BodyTextStyle}" Margin="0,7,0,0" />
+                                <TextBlock Text="{Binding [Admin_Active]}" Style="{StaticResource BodyTextStyle}" Margin="0,4,0,0"
+                                           Visibility="{Binding IsAdministrator, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <TextBlock Text="{Binding UpdateStatusMessage}" Style="{StaticResource BodyTextStyle}" Margin="0,4,0,12" />
+                                <WrapPanel>
+                                    <Button Command="{Binding CheckForUpdatesCommand}" Content="{Binding [Button_CheckUpdates]}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                                    <Button Command="{Binding InstallUpdateCommand}" Content="{Binding [Button_InstallUpdate]}" Style="{StaticResource PrimaryButtonStyle}"
+                                            Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
-
-            <Border Grid.Row="3"
-                    Margin="24,0,24,20"
-                    Padding="14,12"
-                    Background="#0E1728"
-                    BorderBrush="#1D2B44"
-                    BorderThickness="1"
-                    CornerRadius="18">
-                <TextBlock Text="{Binding UpdateStatusMessage}"
-                           Foreground="{StaticResource TextMutedBrush}" />
-            </Border>
         </Grid>
-    </Border>
+        <Border x:Name="ReviewBackdrop" Grid.RowSpan="2" Background="#B9071115" Visibility="Collapsed" />
+    </Grid>
 </Window>

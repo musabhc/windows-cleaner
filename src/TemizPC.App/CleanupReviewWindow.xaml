@@ -1,0 +1,94 @@
+<Window x:Class="TemizPC.App.CleanupReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding [Review_Title]}" Style="{StaticResource ApplicationWindowStyle}"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Width="596" SizeToContent="Height" KeyboardNavigation.TabNavigation="Cycle">
+    <Border BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Padding="20,16" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="&#xE8BB;"
+                            IsCancel="True" ToolTip="{Binding [Caption_Close]}" AutomationProperties.Name="{Binding [Caption_Close]}"
+                            Style="{StaticResource CaptionButtonStyle}" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding [Review_Title]}" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource BodyTextStyle}">
+                            <Run Text="{Binding SelectionCountText, Mode=OneWay}" /><Run Text=" · " />
+                            <Run Text="{Binding SelectionAmount, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding UnmeasuredSelectionText}" Foreground="{DynamicResource WarningBrush}"
+                                   Visibility="{Binding HasUnmeasuredSelection, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Style="{StaticResource BodyTextStyle}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" CanContentScroll="False" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+                <StackPanel Margin="20,10,20,17">
+                    <Border Margin="0,0,0,8" Padding="13,11" CornerRadius="8" BorderThickness="1"
+                            Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}"
+                            Visibility="{Binding RequiresAcknowledgment, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding [Review_Effects]}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" FontSize="15" />
+                            <ItemsControl ItemsSource="{Binding SelectedWarnings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding SelectedTasks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource BodyTextStyle}" Margin="12,0,0,0" />
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Padding="20,12" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,1,0,0">
+                <StackPanel>
+                    <CheckBox x:Name="Acknowledgment" Content="{Binding [Review_Ack]}" Padding="0,4" Margin="0,0,0,8"
+                              Style="{StaticResource CheckStyle}"
+                              Visibility="{Binding RequiresAcknowledgment, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="{Binding [Review_Back]}" IsCancel="True" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                        <Button x:Name="ConfirmButton" Content="{Binding [Button_RunCleanup]}" IsDefault="True" Click="Confirm_OnClick">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding RequiresAcknowledgment}" Value="True" />
+                                                <Condition Binding="{Binding IsChecked, ElementName=Acknowledgment}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -1,6 +1,4 @@
-using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TemizPC.App.Services;
@@ -10,16 +8,32 @@ using TemizPC.Core.Utilities;
 
 namespace TemizPC.App.ViewModels;
 
+public enum DashboardPage { Cleanup, History, Settings }
+
+public enum CleanupFilter { All, Recommended, Review }
+
+public sealed record CleanupHistoryItem(
+    string Title,
+    string Timestamp,
+    string Summary,
+    string Details,
+    IReadOnlyList<string> Tasks);
+
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly ICleanupExecutor _cleanupExecutor;
+    private readonly CleanupSizeEstimator _sizeEstimator = new();
     private readonly IUpdateService _updateService;
-    private readonly LocalizationService _localizationService;
+    private readonly LocalizationService _localization;
     private readonly IAppLogger _logger;
     private readonly Dictionary<CleanupTaskId, CleanupTaskItemViewModel> _taskLookup;
+    private readonly List<RunRecord> _runs = [];
 
-    private CleanupResult? _lastResult;
     private UpdateStatus? _lastUpdateStatus;
+    private CleanupTaskId? _currentTaskId;
+    private bool _changingPreset;
+    private bool _hasScan;
+    private bool _scanFailed;
 
     public MainWindowViewModel(
         IEnumerable<CleanupTaskDefinition> taskDefinitions,
@@ -32,255 +46,266 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _cleanupExecutor = cleanupExecutor;
         _updateService = updateService;
-        _localizationService = localizationService;
+        _localization = localizationService;
         _logger = logger;
         CurrentVersion = currentVersion;
         IsAdministrator = isAdministrator;
 
-        var taskItems = taskDefinitions
-            .Select(definition => new CleanupTaskItemViewModel(definition, _localizationService))
-            .ToList();
-
-        foreach (var taskItem in taskItems)
+        AllTasks = taskDefinitions.Select(definition => new CleanupTaskItemViewModel(definition, _localization)).ToArray();
+        _taskLookup = AllTasks.ToDictionary(item => item.Definition.Id);
+        foreach (var item in AllTasks)
         {
-            taskItem.SelectionChanged += OnTaskSelectionChanged;
+            item.SelectionChanged += OnTaskSelectionChanged;
         }
 
-        _taskLookup = taskItems.ToDictionary(item => item.Definition.Id);
-        RecommendedTasks = new ObservableCollection<CleanupTaskItemViewModel>(
-            taskItems.Where(item => item.Definition.Preset == CleanupPreset.Recommended));
-        AdvancedTasks = new ObservableCollection<CleanupTaskItemViewModel>(
-            taskItems.Where(item => item.Definition.Preset == CleanupPreset.Advanced));
-
-        UpdateStatusMessage = _localizationService.Get("Update_NotConfigured");
-        ProgressText = _localizationService.Get("Progress_Idle");
-        ResultHeadline = _localizationService.Get("Result_Empty");
-        ResultSummary = _localizationService.Get("Result_Waiting");
-        ResultErrorSummary = _localizationService.Get("Result_NoErrors");
-
-        _localizationService.LanguageChanged += OnLanguageChanged;
-        RefreshSelectionState();
+        visibleTasks = AllTasks;
+        updateStatusMessage = this["Update_NotConfigured"];
+        _localization.LanguageChanged += OnLanguageChanged;
+        RefreshSelection();
     }
 
-    public ObservableCollection<CleanupTaskItemViewModel> RecommendedTasks { get; }
+    public string this[string resourceKey] => _localization.Get(resourceKey);
 
-    public ObservableCollection<CleanupTaskItemViewModel> AdvancedTasks { get; }
+    public IReadOnlyList<CleanupTaskItemViewModel> AllTasks { get; }
+    public string CurrentVersion { get; }
+    public bool IsAdministrator { get; }
 
-    public IEnumerable<CleanupTaskItemViewModel> AllTasks => RecommendedTasks.Concat(AdvancedTasks);
+    [ObservableProperty] private DashboardPage activePage;
+    [ObservableProperty] private CleanupFilter activeFilter;
+    [ObservableProperty] private IReadOnlyList<CleanupTaskItemViewModel> visibleTasks;
+    [ObservableProperty] private bool isLightTheme;
+    [ObservableProperty] private bool isBusy;
+    [ObservableProperty] private bool isCleaning;
+    [ObservableProperty] private bool isScanning;
+    [ObservableProperty] private bool isCheckingForUpdates;
+    [ObservableProperty] private bool isUpdateAvailable;
+    [ObservableProperty] private string updateStatusMessage;
+    [ObservableProperty] private double progressValue;
+    [ObservableProperty] private IReadOnlyList<CleanupTaskItemViewModel> selectedTasks = [];
+    [ObservableProperty] private IReadOnlyList<CleanupHistoryItem> history = [];
 
-    public IReadOnlyList<string> SelectedTaskNames =>
-        AllTasks.Where(task => task.IsSelected).Select(task => task.Title).ToList();
+    public bool IsCleanupPage => ActivePage == DashboardPage.Cleanup;
+    public bool IsHistoryPage => ActivePage == DashboardPage.History;
+    public bool IsSettingsPage => ActivePage == DashboardPage.Settings;
+    public bool IsAllFilter => ActiveFilter == CleanupFilter.All;
+    public bool IsRecommendedFilter => ActiveFilter == CleanupFilter.Recommended;
+    public bool IsReviewFilter => ActiveFilter == CleanupFilter.Review;
 
-    [ObservableProperty]
-    private string currentVersion;
+    public string AllFilterText => _localization.Format("Filter_All", AllTasks.Count);
+    public string RecommendedFilterText => _localization.Format("Filter_Recommended", AllTasks.Count(item => item.IsRecommended));
+    public string ReviewFilterText => _localization.Format("Filter_Review", AllTasks.Count(item => item.HasWarning));
 
-    [ObservableProperty]
-    private bool isAdministrator;
+    public string VersionText => _localization.Format("Version_Format", CurrentVersion);
+    public bool IsTurkishSelected => _localization.IsTurkish;
+    public bool IsEnglishSelected => !IsTurkishSelected;
+    public string ThemeToggleText => this[IsLightTheme ? "Theme_Dark" : "Theme_Light"];
+    public string ThemeToggleGlyph => IsLightTheme ? "\uE708" : "\uE706";
 
-    [ObservableProperty]
-    private bool isBusy;
+    public bool IsSelectionEditable => !IsBusy;
+    public bool CanReview => CanRunCleanup();
+    public bool HasSelection => SelectedTasks.Count > 0;
+    public bool HasHistory => History.Count > 0;
+    public string ProgressText => _currentTaskId is { } id && _taskLookup.TryGetValue(id, out var task)
+        ? _localization.Format("Progress_RunningTask", task.Title)
+        : this["Progress_Working"];
 
-    [ObservableProperty]
-    private bool isCheckingForUpdates;
+    public IReadOnlyList<CleanupTaskItemViewModel> SelectedWarnings => SelectedTasks.Where(item => item.HasWarning).ToArray();
+    public bool RequiresAcknowledgment => SelectedTasks.Any(item => item.HasWarning);
+    public IReadOnlyList<CleanupTaskItemViewModel> SelectionPreview => SelectedTasks.Take(3).ToArray();
+    public string RemainingSelectionText => SelectedTasks.Count > 3
+        ? _localization.Format("Summary_More", SelectedTasks.Count - 3)
+        : string.Empty;
 
-    [ObservableProperty]
-    private bool isUpdateAvailable;
+    public string SelectionCountText => HasSelection
+        ? _localization.Format("Summary_SelectedCount", SelectedTasks.Count)
+        : this["Summary_NoneSelected"];
+    public string SelectionWarningText => _localization.Format("Summary_AcknowledgmentCount", SelectedWarnings.Count);
 
-    [ObservableProperty]
-    private string? availableVersion;
+    private long TotalEstimatedBytes => AllTasks.Sum(item => item.EstimatedBytes ?? 0);
+    private long SelectedEstimatedBytes => SelectedTasks.Sum(item => item.EstimatedBytes ?? 0);
+    private bool HasMeasuredSelection => SelectedTasks.Any(item => item.EstimatedBytes.HasValue);
 
-    [ObservableProperty]
-    private string updateStatusMessage = string.Empty;
+    public bool HasMeasuredTotal => AllTasks.Any(item => item.EstimatedBytes.HasValue);
+    public double SelectedAreaFraction => TotalEstimatedBytes > 0 ? (double)SelectedEstimatedBytes / TotalEstimatedBytes : 0;
+    public string SelectedAreaPercent => TotalEstimatedBytes > 0
+        ? SelectedAreaFraction.ToString("P0", _localization.CurrentCulture)
+        : "—";
 
-    [ObservableProperty]
-    private double progressValue;
+    private string[] TotalAmountParts => FormatBytes(TotalEstimatedBytes).Split(' ', 2);
+    public string TotalAmount => HasMeasuredTotal ? TotalAmountParts[0] : "—";
+    public string TotalUnit => HasMeasuredTotal ? TotalAmountParts[1] : string.Empty;
 
-    [ObservableProperty]
-    private string progressText = string.Empty;
+    public string ScanStatusText => IsScanning
+        ? this["Scan_Running"]
+        : _scanFailed
+            ? this["Scan_Failed"]
+            : _hasScan
+                ? _localization.Format("Scan_Result", AllTasks.Count(item => item.EstimatedBytes.HasValue), AllTasks.Count(item => !item.EstimatedBytes.HasValue))
+                : this["Scan_Ready"];
 
-    [ObservableProperty]
-    private bool hasResult;
-
-    [ObservableProperty]
-    private string resultHeadline = string.Empty;
-
-    [ObservableProperty]
-    private string resultSummary = string.Empty;
-
-    [ObservableProperty]
-    private string resultErrorSummary = string.Empty;
-
-    [ObservableProperty]
-    private IReadOnlyList<string> lastRunTaskLines = [];
-
-    public string WindowTitle => _localizationService.Get("Window_Title");
-
-    public string HeroTitle => _localizationService.Get("Hero_Title");
-
-    public string HeroSubtitle => _localizationService.Get("Hero_Subtitle");
-
-    public string AdminBadgeText => _localizationService.Get("Admin_Active");
-
-    public string VersionBadgeText => _localizationService.Format("Version_Format", CurrentVersion);
-
-    public string RecommendedPresetTitle => _localizationService.Get("Preset_Recommended_Title");
-
-    public string RecommendedPresetDescription => _localizationService.Get("Preset_Recommended_Description");
-
-    public string AdvancedPresetTitle => _localizationService.Get("Preset_Advanced_Title");
-
-    public string AdvancedPresetDescription => _localizationService.Get("Preset_Advanced_Description");
-
-    public string SelectionTitle => _localizationService.Get("Section_Tasks_Title");
-
-    public string RecommendedSectionTitle => _localizationService.Get("Section_Recommended");
-
-    public string AdvancedSectionTitle => _localizationService.Get("Section_Advanced");
-
-    public string SummaryTitle => _localizationService.Get("Summary_Title");
-
-    public string SummarySelectedCountText => SelectedTaskCount == 0
-        ? _localizationService.Get("Summary_NoneSelected")
-        : _localizationService.Format("Summary_SelectedCount", SelectedTaskCount);
-
-    public string SummaryRiskText => HighestSelectedRisk switch
-    {
-        CleanupRiskLevel.Safe => _localizationService.Get("Summary_Risk_Safe"),
-        CleanupRiskLevel.Review => _localizationService.Get("Summary_Risk_Review"),
-        CleanupRiskLevel.Advanced => _localizationService.Get("Summary_Risk_Advanced"),
-        _ => _localizationService.Get("Summary_Risk_Safe")
-    };
-
-    public string SummaryGuideText => SelectedTaskCount == 0
-        ? _localizationService.Get("Summary_Guide_Default")
-        : _localizationService.Get("Summary_Guide_Selected");
-
-    public string SummaryUntouchedText => _localizationService.Get("Summary_Untouched");
-
-    public string RunButtonText => IsBusy
-        ? _localizationService.Get("Button_Running")
-        : _localizationService.Get("Button_RunCleanup");
-
-    public string OpenLogsButtonText => _localizationService.Get("Button_OpenLogs");
-
-    public string CheckUpdatesButtonText => _localizationService.Get("Button_CheckUpdates");
-
-    public string InstallUpdateButtonText => _localizationService.Get("Button_InstallUpdate");
-
-    public string TurkishButtonText => _localizationService.Get("Language_TR");
-
-    public string EnglishButtonText => _localizationService.Get("Language_EN");
-
-    public bool HasSelectedTasks => SelectedTaskCount > 0;
-
-    public int SelectedTaskCount => AllTasks.Count(task => task.IsSelected);
-
-    public CleanupRiskLevel HighestSelectedRisk => AllTasks
-        .Where(task => task.IsSelected)
-        .Select(task => task.Definition.RiskLevel)
-        .DefaultIfEmpty(CleanupRiskLevel.Safe)
-        .Max();
-
-    public bool IsTurkishSelected => _localizationService.IsTurkish;
-
-    public bool IsEnglishSelected => !_localizationService.IsTurkish;
+    public string SelectionAmount => HasMeasuredSelection || !HasSelection
+        ? FormatBytes(SelectedEstimatedBytes)
+        : _hasScan ? this["Size_Unmeasured"] : "—";
+    public bool HasUnmeasuredSelection => _hasScan && HasMeasuredSelection && SelectedTasks.Any(item => !item.EstimatedBytes.HasValue);
+    public string UnmeasuredSelectionText => _localization.Format("Summary_Unmeasured", SelectedTasks.Count(item => !item.EstimatedBytes.HasValue));
 
     public async Task InitializeAsync()
     {
-        await CheckForUpdatesCoreAsync();
+        await Task.WhenAll(ScanAsync(), CheckForUpdatesCoreAsync());
     }
+
+    [RelayCommand]
+    private void Navigate(DashboardPage page) => ActivePage = page;
+
+    [RelayCommand]
+    private void FilterTasks(CleanupFilter filter) => ActiveFilter = filter;
 
     [RelayCommand]
     private void ApplyRecommendedPreset()
     {
-        foreach (var task in AllTasks)
-        {
-            task.IsSelected = task.Definition.IsDefaultSelected;
-        }
+        ActiveFilter = CleanupFilter.All;
+        SetSelection(task => task.IsRecommended);
     }
 
     [RelayCommand]
     private void ApplyAdvancedPreset()
     {
-        foreach (var task in AllTasks)
+        ActiveFilter = CleanupFilter.All;
+        SetSelection(_ => true);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void ClearSelection() => SetSelection(_ => false);
+
+    private void SetSelection(Func<CleanupTaskItemViewModel, bool> isSelected)
+    {
+        _changingPreset = true;
+        try
         {
-            task.IsSelected = true;
+            foreach (var item in AllTasks)
+            {
+                item.IsSelected = isSelected(item);
+            }
+        }
+        finally
+        {
+            _changingPreset = false;
+        }
+
+        RefreshSelection();
+    }
+
+    private bool CanScan() => !IsBusy && !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanScan))]
+    private async Task ScanAsync()
+    {
+        IsScanning = true;
+        _scanFailed = false;
+        try
+        {
+            var definitions = AllTasks.Select(task => task.Definition).ToArray();
+            var sizes = await _sizeEstimator.EstimateAsync(definitions);
+            _hasScan = true;
+            foreach (var item in AllTasks)
+            {
+                item.SetEstimate(sizes[item.Definition.Id]);
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.Error("cleanup.scan.failed", exception);
+            _scanFailed = true;
+            _hasScan = false;
+            foreach (var item in AllTasks)
+            {
+                item.ResetEstimate();
+            }
+        }
+        finally
+        {
+            IsScanning = false;
+            RefreshEstimates();
         }
     }
 
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        foreach (var task in AllTasks)
-        {
-            task.IsSelected = false;
-        }
-    }
-
-    private bool CanRunCleanup()
-    {
-        return !IsBusy && HasSelectedTasks;
-    }
+    private bool CanRunCleanup() => !IsBusy && !IsScanning && HasSelection;
 
     [RelayCommand(CanExecute = nameof(CanRunCleanup))]
     private async Task RunCleanupAsync()
     {
-        var selectedTasks = AllTasks
-            .Where(task => task.IsSelected)
-            .Select(task => task.Definition)
-            .ToList();
-
-        if (selectedTasks.Count == 0)
+        var definitions = SelectedTasks.Select(task => task.Definition).ToArray();
+        if (definitions.Length == 0)
         {
             return;
         }
 
+        IsBusy = true;
+        IsCleaning = true;
+        ActivePage = DashboardPage.History;
         try
         {
-            IsBusy = true;
-            HasResult = false;
-            ResultHeadline = _localizationService.Get("Result_Working");
-            ResultSummary = _localizationService.Get("Result_Running");
-            ResultErrorSummary = _localizationService.Get("Result_NoErrors");
-            LastRunTaskLines = [];
-
             var progress = new Progress<CleanupExecutionProgress>(HandleCleanupProgress);
-            var result = await _cleanupExecutor.ExecuteAsync(selectedTasks, progress);
-            _lastResult = result;
-            ApplyResult(result);
+            var result = await Task.Run(() => _cleanupExecutor.ExecuteAsync(definitions, progress));
+            _runs.Insert(0, new RunRecord(DateTimeOffset.Now, result, null));
         }
         catch (Exception exception)
         {
             _logger.Error("cleanup.run.failed", exception);
-            HasResult = true;
-            ResultHeadline = _localizationService.Get("Result_Failed");
-            ResultSummary = exception.Message;
-            ResultErrorSummary = _localizationService.Format("Result_ErrorCount", 1);
-            LastRunTaskLines = [];
+            _runs.Insert(0, new RunRecord(DateTimeOffset.Now, null, exception.Message));
         }
         finally
         {
+            IsCleaning = false;
             IsBusy = false;
+            _currentTaskId = null;
             ProgressValue = 0;
-            ProgressText = _localizationService.Get("Progress_Idle");
+            RefreshHistory();
         }
+
+        await ScanAsync();
     }
 
-    private bool CanCheckForUpdates()
+    private void HandleCleanupProgress(CleanupExecutionProgress progress)
     {
-        return !IsBusy && !IsCheckingForUpdates;
+        if (!IsCleaning)
+        {
+            return;
+        }
+
+        _currentTaskId = progress.CurrentTaskId;
+        ProgressValue = progress.TotalTasks == 0 ? 0 : (double)progress.CompletedTasks / progress.TotalTasks;
+        OnPropertyChanged(nameof(ProgressText));
     }
+
+    private void RefreshHistory()
+    {
+        History = _runs.Select(run =>
+        {
+            var timestamp = run.Time.ToString("g", _localization.CurrentCulture);
+            if (run.Result is not { } result)
+            {
+                return new CleanupHistoryItem(this["Result_Failed"], timestamp, run.Error ?? string.Empty, string.Empty, []);
+            }
+
+            var summary = _localization.Format("Result_Summary", FormatBytes(result.FreedBytes), result.DeletedCount, result.SkippedCount);
+            var details = result.Errors.Count > 0 ? _localization.Format("Result_ErrorCount", result.Errors.Count) : this["Result_NoErrors"];
+            var taskLines = result.TaskResults.Select(task =>
+            {
+                var title = _taskLookup.TryGetValue(task.TaskId, out var item) ? item.Title : task.TaskId.ToString();
+                return _localization.Format("History_Task", title, FormatBytes(task.FreedBytes), task.DeletedCount, task.SkippedCount);
+            }).ToArray();
+            return new CleanupHistoryItem(this["Result_Completed"], timestamp, summary, details, taskLines);
+        }).ToArray();
+        OnPropertyChanged(nameof(HasHistory));
+    }
+
+    private bool CanCheckForUpdates() => !IsBusy && !IsCheckingForUpdates;
 
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
-    private async Task CheckForUpdatesAsync()
-    {
-        await CheckForUpdatesCoreAsync();
-    }
+    private Task CheckForUpdatesAsync() => CheckForUpdatesCoreAsync();
 
-    private bool CanInstallUpdate()
-    {
-        return !IsBusy && IsUpdateAvailable;
-    }
+    private bool CanInstallUpdate() => !IsBusy && !IsScanning && IsUpdateAvailable;
 
     [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
     private async Task InstallUpdateAsync()
@@ -290,56 +315,13 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var result = await _updateService.DownloadAndApplyAsync();
             UpdateStatusMessage = result.Started
-                ? _localizationService.Get("Update_InstallStarted")
-                : _localizationService.Format("Update_Error", result.Message);
+                ? this["Update_InstallStarted"]
+                : _localization.Format("Update_Error", result.Message);
         }
         finally
         {
             IsBusy = false;
         }
-    }
-
-    [RelayCommand]
-    private void OpenLogs()
-    {
-        var processInfo = new ProcessStartInfo
-        {
-            FileName = _logger.LogDirectoryPath,
-            UseShellExecute = true,
-            Verb = "open"
-        };
-
-        Process.Start(processInfo);
-    }
-
-    [RelayCommand]
-    private void UseTurkish()
-    {
-        _localizationService.SetCulture("tr-TR");
-    }
-
-    [RelayCommand]
-    private void UseEnglish()
-    {
-        _localizationService.SetCulture("en-US");
-    }
-
-    partial void OnIsBusyChanged(bool value)
-    {
-        RunCleanupCommand.NotifyCanExecuteChanged();
-        CheckForUpdatesCommand.NotifyCanExecuteChanged();
-        InstallUpdateCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(RunButtonText));
-    }
-
-    partial void OnIsCheckingForUpdatesChanged(bool value)
-    {
-        CheckForUpdatesCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnIsUpdateAvailableChanged(bool value)
-    {
-        InstallUpdateCommand.NotifyCanExecuteChanged();
     }
 
     private async Task CheckForUpdatesCoreAsync()
@@ -349,79 +331,92 @@ public partial class MainWindowViewModel : ObservableObject
         {
             _lastUpdateStatus = await _updateService.CheckForUpdatesAsync();
             IsUpdateAvailable = _lastUpdateStatus.IsUpdateAvailable;
-            AvailableVersion = _lastUpdateStatus.AvailableVersion;
-            UpdateStatusMessage = BuildUpdateMessage(_lastUpdateStatus);
         }
         finally
         {
             IsCheckingForUpdates = false;
+            RefreshUpdateMessage();
         }
     }
 
-    private void HandleCleanupProgress(CleanupExecutionProgress progress)
+    private void RefreshUpdateMessage()
     {
-        ProgressValue = progress.TotalTasks == 0
-            ? 0
-            : (double)progress.CompletedTasks / progress.TotalTasks;
-
-        if (progress.IsCompleted)
+        UpdateStatusMessage = _lastUpdateStatus switch
         {
-            ProgressText = _localizationService.Get("Progress_Completed");
-            return;
-        }
-
-        if (progress.CurrentTaskId is CleanupTaskId taskId && _taskLookup.TryGetValue(taskId, out var task))
-        {
-            ProgressText = _localizationService.Format("Progress_RunningTask", task.Title);
-        }
+            _ when IsCheckingForUpdates => this["Update_Checking"],
+            null or { IsConfigured: false } => this["Update_NotConfigured"],
+            { IsInstalled: false } => this["Update_NotInstalled"],
+            { IsUpdateAvailable: true } status => _localization.Format("Update_Available", status.AvailableVersion ?? "?"),
+            { Message.Length: > 0 } status => _localization.Format("Update_Error", status.Message),
+            _ => this["Update_UpToDate"]
+        };
     }
 
-    private void ApplyResult(CleanupResult result)
+    [RelayCommand]
+    private void OpenLogs()
     {
-        HasResult = true;
-        ResultHeadline = _localizationService.Get("Result_Completed");
-        ResultSummary = _localizationService.Format(
-            "Result_Summary",
-            ByteSizeFormatter.Format(result.FreedBytes),
-            result.DeletedCount,
-            result.SkippedCount);
-
-        ResultErrorSummary = result.Errors.Count == 0
-            ? _localizationService.Get("Result_NoErrors")
-            : _localizationService.Format("Result_ErrorCount", result.Errors.Count);
-
-        LastRunTaskLines = result.TaskResults
-            .Select(taskResult => _taskLookup.TryGetValue(taskResult.TaskId, out var task)
-                ? _localizationService.Format("Result_TaskLine", task.Title, taskResult.Summary)
-                : taskResult.Summary)
-            .ToList();
+        Process.Start(new ProcessStartInfo { FileName = _logger.LogDirectoryPath, UseShellExecute = true, Verb = "open" });
     }
 
-    private string BuildUpdateMessage(UpdateStatus status)
+    [RelayCommand]
+    private void UseTurkish() => _localization.SetCulture("tr-TR");
+
+    [RelayCommand]
+    private void UseEnglish() => _localization.SetCulture("en-US");
+
+    partial void OnActivePageChanged(DashboardPage value)
     {
-        if (!status.IsConfigured)
-        {
-            return _localizationService.Get("Update_NotConfigured");
-        }
-
-        if (!status.IsInstalled)
-        {
-            return _localizationService.Get("Update_NotInstalled");
-        }
-
-        if (status.IsUpdateAvailable)
-        {
-            return _localizationService.Format("Update_Available", status.AvailableVersion ?? "?");
-        }
-
-        return string.IsNullOrWhiteSpace(status.Message)
-            ? _localizationService.Get("Update_UpToDate")
-            : _localizationService.Format("Update_Error", status.Message);
+        OnPropertyChanged(nameof(IsCleanupPage));
+        OnPropertyChanged(nameof(IsHistoryPage));
+        OnPropertyChanged(nameof(IsSettingsPage));
     }
+
+    partial void OnActiveFilterChanged(CleanupFilter value)
+    {
+        VisibleTasks = value switch
+        {
+            CleanupFilter.Recommended => AllTasks.Where(item => item.IsRecommended).ToArray(),
+            CleanupFilter.Review => AllTasks.Where(item => item.HasWarning).ToArray(),
+            _ => AllTasks
+        };
+        OnPropertyChanged(nameof(IsAllFilter));
+        OnPropertyChanged(nameof(IsRecommendedFilter));
+        OnPropertyChanged(nameof(IsReviewFilter));
+    }
+
+    partial void OnIsLightThemeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ThemeToggleText));
+        OnPropertyChanged(nameof(ThemeToggleGlyph));
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        RefreshCommands();
+        OnPropertyChanged(nameof(IsSelectionEditable));
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsScanningChanged(bool value)
+    {
+        RefreshCommands();
+        OnPropertyChanged(nameof(ScanStatusText));
+    }
+
+    partial void OnIsCheckingForUpdatesChanged(bool value)
+    {
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
+        RefreshUpdateMessage();
+    }
+
+    partial void OnIsUpdateAvailableChanged(bool value) => InstallUpdateCommand.NotifyCanExecuteChanged();
 
     private void OnTaskSelectionChanged(object? sender, EventArgs e)
     {
-        RefreshSelectionState();
+        if (!_changingPreset)
+        {
+            RefreshSelection();
+        }
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -430,32 +425,54 @@ public partial class MainWindowViewModel : ObservableObject
         {
             task.RefreshText();
         }
-
-        if (_lastResult is not null)
-        {
-            ApplyResult(_lastResult);
-        }
-
-        if (_lastUpdateStatus is not null)
-        {
-            UpdateStatusMessage = BuildUpdateMessage(_lastUpdateStatus);
-        }
-
+        RefreshHistory();
+        RefreshUpdateMessage();
         OnPropertyChanged(string.Empty);
-        RefreshSelectionState();
     }
 
-    private void RefreshSelectionState()
+    private void RefreshSelection()
     {
-        OnPropertyChanged(nameof(SelectedTaskNames));
-        OnPropertyChanged(nameof(SelectedTaskCount));
-        OnPropertyChanged(nameof(HighestSelectedRisk));
-        OnPropertyChanged(nameof(HasSelectedTasks));
-        OnPropertyChanged(nameof(SummarySelectedCountText));
-        OnPropertyChanged(nameof(SummaryRiskText));
-        OnPropertyChanged(nameof(SummaryGuideText));
-        OnPropertyChanged(nameof(IsTurkishSelected));
-        OnPropertyChanged(nameof(IsEnglishSelected));
+        SelectedTasks = AllTasks.Where(item => item.IsSelected).ToArray();
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectionCountText));
+        OnPropertyChanged(nameof(SelectionPreview));
+        OnPropertyChanged(nameof(RemainingSelectionText));
+        OnPropertyChanged(nameof(SelectedWarnings));
+        OnPropertyChanged(nameof(RequiresAcknowledgment));
+        OnPropertyChanged(nameof(SelectionWarningText));
+        RefreshSelectionEstimates();
         RunCleanupCommand.NotifyCanExecuteChanged();
+        ClearSelectionCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanReview));
     }
+
+    private void RefreshEstimates()
+    {
+        OnPropertyChanged(nameof(HasMeasuredTotal));
+        OnPropertyChanged(nameof(TotalAmount));
+        OnPropertyChanged(nameof(TotalUnit));
+        OnPropertyChanged(nameof(ScanStatusText));
+        RefreshSelectionEstimates();
+    }
+
+    private void RefreshSelectionEstimates()
+    {
+        OnPropertyChanged(nameof(SelectionAmount));
+        OnPropertyChanged(nameof(HasUnmeasuredSelection));
+        OnPropertyChanged(nameof(UnmeasuredSelectionText));
+        OnPropertyChanged(nameof(SelectedAreaFraction));
+        OnPropertyChanged(nameof(SelectedAreaPercent));
+    }
+
+    private void RefreshCommands()
+    {
+        RunCleanupCommand.NotifyCanExecuteChanged();
+        ScanCommand.NotifyCanExecuteChanged();
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanReview));
+    }
+
+    private string FormatBytes(long bytes) => ByteSizeFormatter.Format(bytes, _localization.CurrentCulture);
+
+    private sealed record RunRecord(DateTimeOffset Time, CleanupResult? Result, string? Error);
 }

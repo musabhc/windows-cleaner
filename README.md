@@ -7,6 +7,7 @@
 ## What it does
 
 - Offers a safe `Recommended Cleanup` preset plus individual task selection.
+- Estimates space in the background and shows selected tasks and their effects before cleanup starts.
 - Runs cleanup actions with native C# file operations where possible.
 - Skips locked files instead of crashing and writes structured logs under `%LocalAppData%\TemizPC\Logs`.
 - Checks GitHub-hosted updates from inside the app when the packaged release is installed.
@@ -26,7 +27,7 @@
 - Crash dumps
 - DISM component store cleanup
 
-`Prefetch`, `Windows Update download cache`, crash dump cleanup, and `DISM` are intentionally marked as advanced tasks.
+Recent items history, the Recycle Bin, Prefetch, the Windows Update download cache, crash dumps, and DISM require extra confirmation. The recommended preset leaves these options unselected. Recent items cleanup can remove pinned entries from File Explorer Quick access and from app lists opened by right-clicking taskbar icons.
 
 ## Local development
 

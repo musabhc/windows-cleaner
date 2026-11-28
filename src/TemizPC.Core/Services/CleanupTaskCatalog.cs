@@ -4,6 +4,8 @@ namespace TemizPC.Core.Services;
 
 public static class CleanupTaskCatalog
 {
+    internal static IReadOnlyList<string> ThumbnailCachePatterns { get; } = ["thumbcache*", "iconcache*"];
+
     public static IReadOnlyList<CleanupTaskDefinition> CreateDefault(AppEnvironment environment)
     {
         var recentPath = Path.Combine(
@@ -59,17 +61,6 @@ public static class CleanupTaskCatalog
         return
         [
             new(
-                CleanupTaskId.RecentFiles,
-                "Task_Recent_Name",
-                "Task_Recent_Description",
-                null,
-                CleanupPreset.Recommended,
-                CleanupRiskLevel.Safe,
-                true,
-                true,
-                CleanupExecutionStrategy.FileSystem,
-                [recentPath]),
-            new(
                 CleanupTaskId.WindowsTemp,
                 "Task_WindowsTemp_Name",
                 "Task_WindowsTemp_Description",
@@ -92,13 +83,24 @@ public static class CleanupTaskCatalog
                 CleanupExecutionStrategy.FileSystem,
                 [environment.TempDirectory]),
             new(
+                CleanupTaskId.RecentFiles,
+                "Task_Recent_Name",
+                "Task_Recent_Description",
+                "Task_Recent_Warning",
+                CleanupPreset.Advanced,
+                CleanupRiskLevel.Review,
+                false,
+                true,
+                CleanupExecutionStrategy.FileSystem,
+                [recentPath]),
+            new(
                 CleanupTaskId.RecycleBin,
                 "Task_RecycleBin_Name",
                 "Task_RecycleBin_Description",
-                null,
-                CleanupPreset.Recommended,
-                CleanupRiskLevel.Safe,
-                true,
+                "Task_RecycleBin_Warning",
+                CleanupPreset.Advanced,
+                CleanupRiskLevel.Review,
+                false,
                 true,
                 CleanupExecutionStrategy.RecycleBin,
                 []),
@@ -161,7 +163,7 @@ public static class CleanupTaskCatalog
                 CleanupTaskId.CrashDumps,
                 "Task_CrashDumps_Name",
                 "Task_CrashDumps_Description",
-                null,
+                "Task_CrashDumps_Warning",
                 CleanupPreset.Advanced,
                 CleanupRiskLevel.Review,
                 false,
